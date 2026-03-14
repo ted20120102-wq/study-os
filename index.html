@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+
+<head>
+    <meta charset="UTF-8">
+    <title>STUDY OS v14.2 - 總時數成就版</title>
+    <style>
+        :root {
+            --glass: rgba(255, 255, 255, 0.05);
+            --border: rgba(255, 255, 255, 0.1);
+            --mac-accent: #007AFF;
+            --bg-color: #0F0F0F;
+        }
+
+        body {
+            background: var(--bg-color);
+            color: white;
+            transition: 0.5s;
+            font-family: -apple-system, sans-serif;
+            display: flex;
+            height: 100vh;
+            margin: 0;
+            overflow: hidden;
+        }
+
+        /* 左側資訊面板 */
+        .sidebar {
+            width: 280px;
+            background: rgba(0, 0, 0, 0.3);
+            border-right: 1px solid var(--border);
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        .widget {
+            background: var(--glass);
+            border: 1px solid var(--border);
+            border-radius: 18px;
+            padding: 15px;
+        }
+
+        .widget-title {
+            font-size: 0.75rem;
+            opacity: 0.5;
+            margin-bottom: 12px;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        /* 日曆 */
+        .calendar-grid {
+            display: grid;
+            grid-template-columns: repeat(7, 1fr);
+            gap: 4px;
+            text-align: center;
+        }
+
+        .cal-day {
+            font-size: 0.75rem;
+            padding: 8px 0;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: 0.2s;
+        }
+
+        .cal-day.selected {
+            background: var(--mac-accent);
+            font-weight: bold;
+            transform: scale(1.1);
+        }
+
+        .cal-day.today {
+            border: 1px solid var(--mac-accent);
+        }
+
+        /* 右側主區域 */
+        main {
+            flex: 1;
+            padding: 40px;
+            overflow-y: auto;
+            position: relative;
+        }
+
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            margin-bottom: 30px;
+        }
+
+        .controls {
+            display: flex;
+            gap: 10px;
+        }
+
+        .btn {
+            border: none;
+            padding: 8px 16px;
+            border-radius: 10px;
+            cursor: pointer;
+            font-size: 0.85rem;
+            transition: 0.2s;
+        }
+
+        .btn-blue {
+            background: var(--mac-accent);
+            color: white;
+        }
+
+        .btn-glass {
+            background: var(--glass);
+            color: white;
+            border: 1px solid var(--border);
+        }
+
+        .bg-picker {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+            margin-bottom: 20px;
+            padding: 8px;
+            background: var(--glass);
+            border-radius: 12px;
+            width: fit-content;
+        }
+
+        .dot {
+            width: 14px;
+            height: 14px;
+            border-radius: 50%;
+            cursor: pointer;
+            border: 2px solid transparent;
+        }
+
+        .dot.active {
+            border-color: white;
+        }
+
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+            gap: 20px;
+        }
+
+        .card {
+            background: var(--glass);
+            border: 1px solid var(--border);
+            border-radius: 20px;
+            padding: 20px;
+            backdrop-filter: blur(20px);
+            position: relative;
+        }
+
+        .sticky-note {
+            background: rgba(255, 214, 10, 0.05);
+            border-left: 4px solid #FFD60A;
+        }
+
+        .timer-display {
+            font-size: 3.5rem;
+            font-weight: 200;
+            text-align: center;
+            margin: 20px 0;
+            font-family: monospace;
+            color: #5AC8FA;
+        }
+
+        .close-btn {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            opacity: 0.3;
+            cursor: pointer;
+            background: none;
+            border: none;
+            color: white;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="sidebar">
+        <div class="widget">
+            <div class="widget-title">📅 歷史日曆紀錄</div>
+            <div style="font-size: 0.9rem; margin-bottom: 10px;">2026年 3月</div>
+            <div id="calendar" class="calendar-grid"></div>
+        </div>
+        <div class="widget">
+            <div class="widget-title">🏆 成長成就</div>
+            <div style="text-align: center; padding: 5px 0;">
+                <div id="level-display" style="font-size: 1.1rem; margin-bottom: 5px;">等級一</div>
+                <div id="total-stats" style="font-size: 0.75rem; opacity: 0.6;">歷史總計: 0.00h / 下級: 1h</div>
+                <div
+                    style="height:5px; background:rgba(255,255,255,0.1); border-radius:3px; margin-top:12px; overflow:hidden;">
+                    <div id="exp-bar" style="width: 0%; height: 100%; background: var(--mac-accent); transition: 0.5s;">
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <main>
+        <div class="header">
+            <div>
+                <div class="bg-picker">
+                    <span style="font-size: 0.65rem; opacity: 0.4; margin-right: 5px;">背景氛圍</span>
+                    <div class="dot active" style="background:#0F0F0F" onclick="changeBg('#0F0F0F', this)"></div>
+                    <div class="dot" style="background:#1A1A2E" onclick="changeBg('#1A1A2E', this)"></div>
+                    <div class="dot" style="background:#0F2015" onclick="changeBg('#0F2015', this)"></div>
+                </div>
+                <h2 id="date-label" style="font-weight: 300; margin: 0;">3月14日 專注紀錄</h2>
+            </div>
+            <div class="controls">
+                <button class="btn btn-glass" onclick="addSticky()">+ 便利貼</button>
+                <button class="btn btn-blue" onclick="addTask()">+ 新增任務</button>
+            </div>
+        </div>
+
+        <div class="grid" id="main-grid"></div>
+    </main>
+
+    <script>
+        let selectedDay = 14;
+        let db = JSON.parse(localStorage.getItem('STUDY_OS_MASTER_DB')) || {};
+        let activeTimers = {};
+
+        // --- 核心：計算總時間與更新成就 ---
+        function updateAchievement() {
+            let totalSeconds = 0;
+            // 遍歷數據庫中所有日期的所有任務
+            Object.values(db).forEach(day => {
+                if (day.tasks) {
+                    day.tasks.forEach(t => totalSeconds += t.sec);
+                }
+            });
+
+            const totalHours = (totalSeconds / 3600).toFixed(2);
+            const level = Math.floor(totalHours / 1) + 1; // 每 1 小時升一級
+            const progress = (totalHours % 1) * 100;
+
+            document.getElementById('total-stats').innerText = `歷史總計: ${totalHours}h / 下級: ${level}h`;
+            document.getElementById('level-display').innerText = `等級 ${level}`;
+            document.getElementById('exp-bar').style.width = `${progress}%`;
+        }
+
+        function renderCalendar() {
+            const cal = document.getElementById('calendar');
+            cal.innerHTML = '';
+            for (let i = 1; i <= 31; i++) {
+                const isSel = i === selectedDay ? 'selected' : '';
+                const isToday = i === 14 ? 'today' : '';
+                cal.innerHTML += `<div class="cal-day ${isSel} ${isToday}" onclick="switchDate(${i})">${i}</div>`;
+            }
+        }
+
+        function switchDate(day) {
+            selectedDay = day;
+            document.getElementById('date-label').innerText = `3月${day}日 專注紀錄`;
+            renderCalendar();
+            renderContent();
+        }
+
+        function renderContent() {
+            const grid = document.getElementById('main-grid');
+            grid.innerHTML = '';
+            const dayKey = `3-${selectedDay}`;
+            if (!db[dayKey]) db[dayKey] = { tasks: [], notes: [] };
+
+            db[dayKey].tasks.forEach((t, i) => {
+                const card = document.createElement('div');
+                card.className = 'card';
+                const isRunning = activeTimers[`${selectedDay}-${i}`];
+                card.innerHTML = `
+                    <button class="close-btn" onclick="removeItem('tasks', ${i})">✕</button>
+                    <div contenteditable="true" spellcheck="false" onblur="updateText('tasks', ${i}, this.innerText)" style="outline:none; font-weight:500;">${t.title}</div>
+                    <div class="timer-display" id="timer-${selectedDay}-${i}">${format(t.sec)}</div>
+                    <button class="btn btn-blue" style="width:100%; ${isRunning ? 'background:#FF3B30' : ''}" onclick="toggleTimer(${i})">
+                        ${isRunning ? '停止專注' : '開始專注'}
+                    </button>
+                `;
+                grid.appendChild(card);
+            });
+
+            db[dayKey].notes.forEach((n, i) => {
+                const card = document.createElement('div');
+                card.className = 'card sticky-note';
+                card.innerHTML = `
+                    <button class="close-btn" onclick="removeItem('notes', ${i})">✕</button>
+                    <div class="widget-title" style="color:#FFD60A">NOTE</div>
+                    <div contenteditable="true" spellcheck="false" style="outline:none; min-height:80px; font-size:0.9rem;" onblur="updateText('notes', ${i}, this.innerText)">${n.content}</div>
+                `;
+                grid.appendChild(card);
+            });
+            updateAchievement();
+        }
+
+        function toggleTimer(index) {
+            const key = `${selectedDay}-${index}`;
+            const dayKey = `3-${selectedDay}`;
+
+            if (activeTimers[key]) {
+                clearInterval(activeTimers[key]);
+                delete activeTimers[key];
+            } else {
+                activeTimers[key] = setInterval(() => {
+                    db[dayKey].tasks[index].sec++;
+                    const timerEl = document.getElementById(`timer-${key}`);
+                    if (timerEl) timerEl.innerText = format(db[dayKey].tasks[index].sec);
+                    updateAchievement(); // 實時更新左側總時數
+                }, 1000);
+            }
+            renderContent();
+        }
+
+        function addTask() {
+            const dayKey = `3-${selectedDay}`;
+            if (!db[dayKey]) db[dayKey] = { tasks: [], notes: [] };
+            db[dayKey].tasks.push({ title: '自主學習任務', sec: 0 });
+            save();
+        }
+
+        function addSticky() {
+            const dayKey = `3-${selectedDay}`;
+            if (!db[dayKey]) db[dayKey] = { tasks: [], notes: [] };
+            db[dayKey].notes.push({ content: '在此輸入心得或待辦...' });
+            save();
+        }
+
+        function removeItem(type, index) {
+            db[`3-${selectedDay}`][type].splice(index, 1);
+            save();
+        }
+
+        function updateText(type, index, val) {
+            const field = type === 'tasks' ? 'title' : 'content';
+            db[`3-${selectedDay}`][type][index][field] = val;
+            save();
+        }
+
+        function changeBg(color, el) {
+            document.documentElement.style.setProperty('--bg-color', color);
+            document.querySelectorAll('.dot').forEach(d => d.classList.remove('active'));
+            el.classList.add('active');
+        }
+
+        function format(s) {
+            const m = Math.floor(s / 60).toString().padStart(2, '0');
+            const sc = (s % 60).toString().padStart(2, '0');
+            return `00:${m}:${sc}`;
+        }
+
+        function save() {
+            localStorage.setItem('STUDY_OS_MASTER_DB', JSON.stringify(db));
+            renderContent();
+        }
+
+        renderCalendar();
+        renderContent();
+    </script>
+</body>
+
+</html>
